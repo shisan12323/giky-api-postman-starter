@@ -1,0 +1,202 @@
+{
+  "info": {
+    "name": "Async video request recovery — loopback teaching fixture",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Only a local in-memory mock. The four calls exercise a generic API task lifecycle. No real credentials, tasks, media, or charges."
+  },
+  "variable": [
+    {
+      "key": "mock_base_url",
+      "value": "http://127.0.0.1:8876"
+    },
+    {
+      "key": "demo_key",
+      "value": ""
+    },
+    {
+      "key": "task_id",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const endpoint = pm.variables.replaceIn(pm.request.url.toString());",
+          "if (!/^http:\\/\\/127\\.0\\.0\\.1:[0-9]{1,5}\\/v1\\/tasks(?:\\/[a-f0-9-]+)?$/.test(endpoint)) {",
+          "    pm.test(\"Use only the expected loopback fixture endpoint\", () => pm.expect.fail(\"Unexpected fixture URL\"));",
+          "    pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Submit a synthetic task",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer local-demo-token",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{demo_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{mock_base_url}}/v1/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\":\"demo-paper-sailboat\",\"operation\":\"text-to-video\",\"input\":{\"prompt\":\"A paper sailboat on a desk\",\"resolution\":\"720p\",\"duration_seconds\":5}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"demo_key\", \"mock-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const task = pm.response.json();",
+              "pm.test(\"Mock returns 202 and queued\", () => { pm.response.to.have.status(202); pm.expect(task.mock).to.equal(true); pm.expect(task.status).to.equal(\"queued\"); });",
+              "pm.test(\"Record a task ID without a result\", () => { pm.expect(task.id).to.match(/^[a-f0-9-]{36}$/); pm.expect(task.outputs).to.deep.equal([]); });",
+              "pm.test(\"An accepted task has no settled cost\", () => pm.expect(task.billed_usd).to.equal(null));",
+              "pm.collectionVariables.set(\"task_id\", task.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay the original key and body",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer local-demo-token",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{demo_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{mock_base_url}}/v1/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\":\"demo-paper-sailboat\",\"operation\":\"text-to-video\",\"input\":{\"prompt\":\"A paper sailboat on a desk\",\"resolution\":\"720p\",\"duration_seconds\":5}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const task = pm.response.json();",
+              "pm.test(\"Exact replay remains accepted\", () => pm.response.to.have.status(202));",
+              "pm.test(\"Replay returns the first task ID\", () => pm.expect(task.id).to.equal(pm.collectionVariables.get(\"task_id\")));",
+              "pm.test(\"Replay did not return a paid result\", () => { pm.expect(task.mock).to.equal(true); pm.expect(task.billed_usd).to.equal(null); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a changed body under the same key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer local-demo-token",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{demo_key}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{mock_base_url}}/v1/tasks",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"model\":\"demo-paper-sailboat\",\"operation\":\"text-to-video\",\"input\":{\"prompt\":\"A paper sailboat on a desk\",\"resolution\":\"720p\",\"duration_seconds\":6}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const result = pm.response.json();",
+              "pm.test(\"Changed body returns conflict\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Conflict is a fixture response\", () => { pm.expect(result.mock).to.equal(true); pm.expect(result.error.code).to.equal(\"mock_idempotency_conflict\"); });",
+              "pm.test(\"Conflict does not produce a new task ID\", () => pm.expect(result).not.to.have.property(\"id\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reconcile by polling the existing task",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer local-demo-token",
+            "type": "text"
+          }
+        ],
+        "url": "{{mock_base_url}}/v1/tasks/{{task_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const task = pm.response.json();",
+              "pm.test(\"Poll succeeds\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Poll returns the same ID on an unresolved hold\", () => { pm.expect(task.id).to.equal(pm.collectionVariables.get(\"task_id\")); pm.expect(task.status).to.equal(\"needs_review\"); });",
+              "pm.test(\"Review hold has no outputs and settlement is unknown\", () => { pm.expect(task.outputs).to.deep.equal([]); pm.expect(task.billed_usd).to.equal(null); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
