@@ -31,6 +31,16 @@ With Node.js installed, run the same two public requests through Newman:
 
 The public catalog describes pricing and model capabilities. Generation is a separate authenticated operation with prepaid USD usage. For that integration, refer to the [Giky API documentation](https://gikyapi.com/docs/) and [OpenAPI document](https://gikyapi.com/openapi.json).
 
+## Inspect the OpenAPI with Kiota
+
+With the [Kiota CLI](https://learn.microsoft.com/en-us/openapi/kiota/install) installed, inspect the
+live operation tree from the publisher's OpenAPI document:
+
+    kiota show -d https://gikyapi.com/openapi.json
+
+The [GitHub index entry](apis.json) also points Kiota search to that document. Running `kiota show`
+reads the OpenAPI document without calling a generation endpoint.
+
 ## 在 Postman 里查模型报价
 
 导入集合后，运行 **Look up a quoted video price**。打开 Postman Console 可看到匹配的每秒报价和按时长计算的估算。修改集合变量可以对比不同模型、操作、分辨率和时长。目录查询无需密钥，视频生成另按用量付费。

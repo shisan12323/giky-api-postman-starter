@@ -1,0 +1,26 @@
+{
+  "name": "Giky API OpenAPI registry",
+  "description": "Publisher-maintained OpenAPI discovery for the Giky API.",
+  "tags": [
+    "openapi",
+    "video-generation",
+    "image-generation"
+  ],
+  "apis": [
+    {
+      "name": "Giky API",
+      "description": "Giky's public catalog exposes image and video model schemas and USD rates. Authenticated generation uses asynchronous tasks with Bearer credentials and prepaid usage.",
+      "baseUrl": "https://gikyapi.com",
+      "properties": [
+        {
+          "type": "x-openapi",
+          "url": "https://gikyapi.com/openapi.json"
+        },
+        {
+          "type": "x-documentation",
+          "url": "https://gikyapi.com/docs/"
+        }
+      ]
+    }
+  ]
+}
