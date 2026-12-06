@@ -1,0 +1,45 @@
+name: Validate Giky LMSpeed provider proposal
+on:
+  push:
+    branches: [verify-giky-lmspeed-20261206]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: LMSpeed/Models
+          ref: 18499b8ea7789e64522a047dd4fbc482f78d3982
+          path: upstream
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.31.0
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: upstream/.node-version
+      - name: Copy consented public provider metadata
+        run: |
+          install -d upstream/providers/giky/models
+          install -m 644 lmspeed-fixture/provider.toml upstream/providers/giky/provider.toml
+          install -m 644 lmspeed-fixture/qwen-image.toml upstream/providers/giky/models/qwen-image.toml
+          sha256sum upstream/providers/giky/provider.toml upstream/providers/giky/models/qwen-image.toml
+      - name: Install locked dependencies
+        working-directory: upstream
+        run: pnpm install --frozen-lockfile
+      - name: Run exact upstream data validation
+        working-directory: upstream
+        run: pnpm validate
+      - name: Build exact upstream data and viewer
+        working-directory: upstream
+        run: pnpm build
+      - name: Verify generated schema and public data artifacts
+        working-directory: upstream
+        run: pnpm exec tsx scripts/validate-artifacts.ts
