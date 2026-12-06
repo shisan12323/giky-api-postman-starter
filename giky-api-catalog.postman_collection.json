@@ -1,0 +1,118 @@
+{
+  "info": {
+    "name": "Giky API | Public Model Catalog Quickstart",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read model input schemas and compare a quoted video price using the public Giky API catalog. Both requests are read-only, require no credentials, and consume no generation credits. See https://gikyapi.com/docs/."
+  },
+  "variable": [
+    {
+      "key": "modelSlug",
+      "value": "wan-3-0",
+      "description": "Video model slug from the live catalog; for example, wan-3-0 or seedance-2-5."
+    },
+    {
+      "key": "operation",
+      "value": "image-to-video",
+      "description": "The exact catalog operation; image-to-video or text-to-video."
+    },
+    {
+      "key": "resolution",
+      "value": "720p",
+      "description": "The exact resolution label used in the catalog."
+    },
+    {
+      "key": "durationSeconds",
+      "value": "5",
+      "description": "The exact supported clip duration in seconds."
+    }
+  ],
+  "item": [
+    {
+      "name": "Look up a quoted video price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Public catalog returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "const catalog = pm.response.json();",
+              "const modelSlug = pm.collectionVariables.get(\"modelSlug\");",
+              "const operation = pm.collectionVariables.get(\"operation\");",
+              "const resolution = pm.collectionVariables.get(\"resolution\");",
+              "const duration = Number(pm.collectionVariables.get(\"durationSeconds\"));",
+              "pm.test(\"Catalog contains USD model metadata\", () => {",
+              "  pm.expect(catalog.currency).to.equal(\"USD\");",
+              "  pm.expect(catalog.models).to.be.an(\"array\");",
+              "});",
+              "pm.test(\"Selected request has one standard USD-per-second price\", () => {",
+              "  pm.expect(Number.isSafeInteger(duration) && duration > 0).to.equal(true);",
+              "  const model = catalog.models.find(entry => entry.slug === modelSlug);",
+              "  pm.expect(model, \"Model slug was not found\").to.exist;",
+              "  pm.expect(model.generationAvailable, \"Model is currently unavailable\").to.equal(true);",
+              "  const rates = model.prices.filter(rate =>",
+              "    rate.operation === operation && rate.resolution === resolution &&",
+              "    rate.duration === duration && rate.unit === \"second\" && rate.when &&",
+              "    Object.keys(rate.when).length === 0",
+              "  );",
+              "  pm.expect(rates, \"Check the configured operation, duration, resolution and price conditions\").to.have.lengthOf(1);",
+              "  pm.expect(rates[0].amount).to.match(/^[0-9]+(?:\\.[0-9]+)?$/);",
+              "  const amount = Number(rates[0].amount);",
+              "  console.info([modelSlug, operation, resolution, duration + \"s\"].join(\" \") + \" | \" + rates[0].amount + \" USD/s | \" + (amount * duration).toFixed(6) + \" USD estimated total\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "https://gikyapi.com/api/catalog",
+        "description": "The response is the full catalog. The post-response script selects one exact, standard USD-per-second row, then writes a decimal estimate to the app console. It fails on a missing or ambiguous row rather than entering a guessed price."
+      }
+    },
+    {
+      "name": "Inspect the published OpenAPI document",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"OpenAPI document is available without an API key\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  const spec = pm.response.json();",
+              "  pm.expect(spec.openapi).to.match(/^3[.]/);",
+              "  pm.expect(spec.paths[\"/api/catalog\"].get.security).to.deep.equal([]);",
+              "  const parameters = spec.paths[\"/v1/tasks\"].post.parameters;",
+              "  pm.expect(parameters.some(field => field.name === \"Idempotency-Key\" && field.required === true)).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "https://gikyapi.com/openapi.json",
+        "description": "Check that catalog access needs no authentication and that starting a separate paid generation task requires an Idempotency-Key."
+      }
+    }
+  ]
+}
