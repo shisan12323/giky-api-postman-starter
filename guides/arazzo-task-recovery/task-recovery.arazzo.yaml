@@ -1,0 +1,78 @@
+arazzo: 1.0.1
+info:
+  title: Recover a Giky task from a saved ID
+  summary: Persist a task ID before checking the task state.
+  version: 1.0.0
+  description: An offline example using a deterministic loopback fixture.
+sourceDescriptions:
+  - name: taskFixture
+    type: openapi
+    url: ./fixture.openapi.yaml
+workflows:
+  - workflowId: submitFixtureTask
+    summary: Accept the fixture task and return the ID to save.
+    description: This workflow uses the local task fixture only.
+    inputs:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey:
+          type: string
+          pattern: '^[A-Za-z0-9._:-]{8,128}$'
+    steps:
+      - stepId: create
+        description: Capture the ID returned in the acceptance response.
+        operationId: createTask
+        parameters:
+          - name: Idempotency-Key
+            in: header
+            value: $inputs.idempotencyKey
+        requestBody:
+          contentType: application/json
+          payload:
+            model: wan-3-0
+            operation: text-to-video
+            input:
+              prompt: A blue ceramic cup on a white table
+              resolution: 720p
+              duration: 5
+        successCriteria:
+          - condition: $statusCode == 202
+        outputs:
+          taskId: $response.body#/id
+    outputs:
+      taskId: $steps.create.outputs.taskId
+  - workflowId: recoverFixtureTask
+    summary: Resume the saved task and retry the GET when it is under review.
+    description: This workflow uses the local task fixture only.
+    inputs:
+      type: object
+      required: [taskId]
+      properties:
+        taskId:
+          type: string
+          format: uuid
+    steps:
+      - stepId: recover
+        description: Retry the read when the fixture reports a review state.
+        operationId: getTask
+        parameters:
+          - name: id
+            in: path
+            value: $inputs.taskId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: "$response.body#/status == 'succeeded'"
+        onFailure:
+          - name: retryRead
+            type: retry
+            retryLimit: 2
+            retryAfter: 1
+            criteria:
+              - condition: "$response.body#/status == 'needs_review'"
+        outputs:
+          taskStatus: $response.body#/status
+          taskId: $response.body#/id
+    outputs:
+      taskId: $steps.recover.outputs.taskId
+      taskStatus: $steps.recover.outputs.taskStatus

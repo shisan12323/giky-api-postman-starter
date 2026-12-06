@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "verify": "usearazzo --no-color --no-banner validate --no-js-config --json-schema-validation --fail-severity hint task-recovery.arazzo.yaml && node verify.mjs ./node_modules/.bin/usearazzo"
+  },
+  "dependencies": {
+    "@usearazzo/cli": "1.0.1-alpha.43"
+  }
+}

@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: Giky task fixture running locally
+  version: 1.0.0
+  description: A synthetic subset based on the Giky public task contract.
+externalDocs:
+  url: https://gikyapi.com/openapi.json
+servers:
+  - url: http://127.0.0.1:8769
+paths:
+  /v1/tasks:
+    post:
+      operationId: createTask
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model, operation, input]
+              properties:
+                model:
+                  type: string
+                operation:
+                  type: string
+                input:
+                  type: object
+      responses:
+        '202':
+          description: Synthetic acceptance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+  /v1/tasks/{id}:
+    get:
+      operationId: getTask
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Synthetic task state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+components:
+  schemas:
+    Task:
+      type: object
+      required: [id, status, outputs, error_code, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [queued, needs_review, succeeded]
+        outputs:
+          type: array
+          items:
+            type: string
+            format: uri
+        error_code:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
