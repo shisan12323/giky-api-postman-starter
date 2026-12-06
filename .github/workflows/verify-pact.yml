@@ -27,5 +27,4 @@ jobs:
             exit 1
           fi
           cat "$RUNNER_TEMP/negative.log"
-          grep -i -F 'Retry-After' "$RUNNER_TEMP/negative.log"
-          grep -i -E 'mismatch|missing|actual' "$RUNNER_TEMP/negative.log"
+          grep -i -E 'Expected header.*Retry-After.*but was' "$RUNNER_TEMP/negative.log"
