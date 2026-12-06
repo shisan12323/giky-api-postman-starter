@@ -1,0 +1,22 @@
+name: Verify Giky WireMock fixture
+on:
+  push:
+    branches: [verify-giky-wiremock-20261206]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Exercise WireMock on loopback
+        run: |
+          jar=wiremock-standalone-3.13.2.jar
+          base=https://repo.maven.apache.org/maven2/org/wiremock/wiremock-standalone/3.13.2
+          curl --fail --silent --show-error "$base/$jar" -o "$RUNNER_TEMP/$jar"
+          java -jar "$RUNNER_TEMP/$jar" --bind-address 127.0.0.1 --port 8175 >"$RUNNER_TEMP/wiremock.log" 2>&1 &
+          wiremock_pid=$!
+          trap 'kill "$wiremock_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:8175/__admin/mappings >/dev/null
+          python3 wiremock-ci/exercise.py wiremock-ci/fixture
