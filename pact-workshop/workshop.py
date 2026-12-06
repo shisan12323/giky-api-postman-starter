@@ -148,7 +148,7 @@ def main():
         directory.mkdir(parents=True, exist_ok=True)
         run_consumer(directory)
         with provider_fixture(args.break_retry_header) as provider:
-            Verifier(PROVIDER).add_source(directory).add_transport(url=provider).verify()
+            Verifier(PROVIDER, host="127.0.0.1").add_source(directory).add_transport(url=provider).verify()
         print("Three Pact V4 interactions verified against the loopback fixture.")
 
 
