@@ -1,0 +1,41 @@
+info:
+  name: Read model catalog
+  type: http
+  seq: 1
+http:
+  method: GET
+  url: https://gikyapi.com/api/catalog
+  auth: inherit
+  headers:
+    - name: Accept
+      value: application/json
+settings:
+  timeout: 15000
+  followRedirects: false
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("response is successful and expressed in USD", function () {
+          expect(res.getStatus()).to.equal(200);
+          expect(res.getBody().currency).to.equal("USD");
+        });
+        test("each returned model has a unique, nonempty slug", function () {
+          const models = res.getBody().models;
+          expect(models).to.be.an("array").that.is.not.empty;
+          const slugs = models.map(model => model.slug);
+          expect(slugs.every(slug => typeof slug === "string" && slug.length > 0)).to.equal(true);
+          expect(new Set(slugs).size).to.equal(slugs.length);
+        });
+        test("Wan 3.0 price rows identify a duration, mode and unit", function () {
+          const wan = res.getBody().models.find(model => model.slug === "wan-3-0");
+          expect(wan).to.be.an("object");
+          expect(wan.parameters["text-to-video"].required).to.include("duration_seconds");
+          const row = wan.prices.find(price => price.operation === "text-to-video"
+              && price.resolution === "720p" && price.duration === 5);
+          expect(row).to.be.an("object");
+          expect(row.unit).to.equal("second");
+          expect(Number(row.amount)).to.be.greaterThan(0);
+        });
+docs: |
+  Read current model schemas, price units and revision identifiers without an API key.

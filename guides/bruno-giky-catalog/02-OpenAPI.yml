@@ -1,0 +1,35 @@
+info:
+  name: Read OpenAPI definition
+  type: http
+  seq: 2
+http:
+  method: GET
+  url: https://gikyapi.com/openapi.json
+  auth: inherit
+  headers:
+    - name: Accept
+      value: application/json
+settings:
+  timeout: 15000
+  followRedirects: false
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("reference exposes the public catalog and requires Bearer for task requests", function () {
+          const schema = res.getBody();
+          expect(res.getStatus()).to.equal(200);
+          expect(schema.openapi).to.match(/^3\./);
+          expect(schema.paths["/api/catalog"].get.security).to.deep.equal([]);
+          expect(schema.components.securitySchemes.apiKey.scheme).to.equal("bearer");
+          expect(schema.security).to.deep.include({ apiKey: [] });
+        });
+        test("task creation contract requires a logical request key", function () {
+          const create = res.getBody().paths["/v1/tasks"].post;
+          expect(create.responses).to.have.property("202");
+          const idempotency = create.parameters.find(parameter => parameter.name === "Idempotency-Key");
+          expect(idempotency.in).to.equal("header");
+          expect(idempotency.required).to.equal(true);
+        });
+docs: |
+  Inspect the task protocol as documentation. This request reads the OpenAPI file.
