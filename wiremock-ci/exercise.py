@@ -32,7 +32,7 @@ def call(path, expected_status, *, method="GET", data=None, headers=None, code=N
             assert contents["error"]["code"] == code, contents
         if stage:
             assert contents["id"] == task_id and contents["status"] == stage, contents
-            assert contents["billed_usd"] is None
+            assert contents["billed_usd"] is None and contents["error_code"] is None
         if retry:
             assert result.headers["Retry-After"] == retry
             assert contents["error"]["retryable"] is True
